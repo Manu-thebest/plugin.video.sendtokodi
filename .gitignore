@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+*.pyo
+*.bak-*
+# cookies y datos de sesion: NUNCA
+cookies.txt
+*.cookies.txt
+x-cookies.txt*
+*.b64

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<settings>
+  <category label="General">
+    <setting id="server_port"      type="number" label="Puerto servidor HTTP" default="8765"/>
+    <setting id="autostart_server" type="bool"   label="Iniciar servidor al arrancar Kodi" default="true"/>
+  </category>
+  <category label="Cookies">
+    <setting id="cookies_enabled"  type="bool"   label="Usar archivo de cookies" default="false"/>
+    <setting id="cookies_path"     type="text"   label="Ruta del archivo de cookies (Netscape)" default="/storage/cookies.txt"/>
+  </category>
+  <category label="Avanzado">
+    <setting id="ydl_format"       type="text"   label="Formato yt-dlp" default="bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best"/>
+    <setting id="generic_scraper"  type="bool"   label="Scraper generico para webs no soportadas" default="true"/>
+    <setting id="user_agent"       type="text"   label="User-Agent" default="Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"/>
+  </category>
+</settings>
