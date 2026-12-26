@@ -1,4 +1,4 @@
-# plugin.video.sendtokodi (v1.1.2)
+# plugin.video.sendtokodi (v1.1.3)
 
 Add-on de Kodi que reproduce en el televisor cualquier enlace de vídeo que se le mande por HTTP.
 Resuelve la URL con **yt-dlp** embebido y la abre en el reproductor de Kodi.
@@ -75,6 +75,17 @@ un enlace. No lo expongas a Internet.
 GPL-2.0-only.
 
 ## Cambios
+
+### 1.1.3
+- Con `.m3u8` se usa `inputstream.adaptive` (ruta limpia y cabeceras en
+  `manifest_headers` / `stream_headers`): si el HLS trae trozos con tiempos que
+  no empiezan en cero, el reproductor normal abria el video "ya empezado" y sin
+  poder adelantar.
+- Parar lo que se este reproduciendo antes de abrir el enlace nuevo: si no,
+  Kodi arrancaba el nuevo con el reloj del anterior (duracion 0:00).
+- Sin cuadro de progreso al resolver: dos enlaces seguidos abrian dos dialogos
+  ocupados y Kodi se cerraba ("Logic error due to two concurrent busydialogs").
+- El servicio ignora un envio que llegue mientras se resuelve el anterior.
 
 ### 1.1.2
 - Scraper generico: lee hasta 4 MB de la pagina (antes 512 KB), entiende las URLs con

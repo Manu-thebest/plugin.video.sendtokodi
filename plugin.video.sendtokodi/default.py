@@ -22,28 +22,46 @@ def build_url(**kwargs):
 def play_url(url):
     from resolver import resolve_url
 
-    dialog = xbmcgui.DialogProgress()
-    dialog.create('SendToKodi', 'Resolviendo URL...')
+    # SIN cuadro de progreso: si llegan dos enlaces seguidos Kodi abre dos
+    # "busydialogs" a la vez y se cierra con
+    # "Logic error due to two concurrent busydialogs" (fallo conocido de Kodi).
     try:
         stream_url, title, thumbnail = resolve_url(url)
     except Exception as exc:
-        dialog.close()
         xbmc.log('[SendToKodi] resolve error: ' + str(exc), xbmc.LOGERROR)
         xbmcgui.Dialog().notification(
             'SendToKodi', str(exc)[:120], xbmcgui.NOTIFICATION_ERROR, 6000)
         if HANDLE >= 0:
             xbmcplugin.setResolvedUrl(HANDLE, False, xbmcgui.ListItem())
         return
-    dialog.close()
 
-    li = xbmcgui.ListItem(title, path=stream_url)
+    # Cabeceras aparte: Kodi las quiere tras '|' en la ruta, pero
+    # inputstream.adaptive las toma de sus propiedades y la ruta limpia.
+    # Con un .m3u8 va mejor IA: si no, cuando los trozos traen tiempos que no
+    # empiezan en cero, Kodi abre el video "ya empezado" y sin poder adelantar.
+    ruta, _, cabeceras = stream_url.partition('|')
+    usar_ia = False
+    if '.m3u8' in ruta.lower():
+        try:
+            xbmcaddon.Addon('inputstream.adaptive')
+            usar_ia = True
+        except Exception:
+            usar_ia = False
+
+    li = xbmcgui.ListItem(title, path=ruta if usar_ia else stream_url)
     li.setArt({'thumb': thumbnail, 'icon': thumbnail})
     li.setInfo('video', {'title': title})
     li.setProperty('IsPlayable', 'true')
+    if usar_ia:
+        li.setProperty('inputstream', 'inputstream.adaptive')
+        li.setProperty('inputstream.adaptive.manifest_type', 'hls')
+        if cabeceras:
+            li.setProperty('inputstream.adaptive.manifest_headers', cabeceras)
+            li.setProperty('inputstream.adaptive.stream_headers', cabeceras)
     if HANDLE >= 0:
         xbmcplugin.setResolvedUrl(HANDLE, True, li)
     else:
-        xbmc.Player().play(stream_url, li)
+        xbmc.Player().play(ruta if usar_ia else stream_url, li)
 
 
 def show_menu():

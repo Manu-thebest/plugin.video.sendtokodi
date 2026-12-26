@@ -1,5 +1,6 @@
 import threading
 import json
+import time
 import xbmc
 import xbmcgui
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -7,6 +8,7 @@ from urllib.parse import urlparse, parse_qs, unquote_plus, quote
 
 _server_instance = None
 _lock            = threading.Lock()
+_ultimo_envio    = 0.0
 
 _HTML = (
     '<!DOCTYPE html><html><head>'
@@ -83,10 +85,35 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(400, {'status': 'error', 'message': 'Missing url'})
 
     def _trigger(self, url):
+        # Si llega otro enlace mientras se esta resolviendo el anterior, se ignora:
+        # dos resoluciones a la vez abren dos dialogos ocupados y Kodi se cierra
+        global _ultimo_envio
+        ahora = time.time()
+        if ahora - _ultimo_envio < 4:
+            xbmc.log('[SendToKodi] ignorado (llego otro enlace hace nada): ' + url[:80],
+                     xbmc.LOGINFO)
+            return
+        _ultimo_envio = ahora
+
         # CLAVE: encodear la URL del video para que no rompa los parametros del plugin
         # Las URLs con ?key=val dentro del parametro url= deben ir encoded
         encoded_url = quote(url, safe='')
         plugin_url  = 'plugin://plugin.video.sendtokodi/?url=' + encoded_url
+
+        # Si ya hay algo reproduciendo, pararlo antes de abrir el nuevo enlace:
+        # si no, Kodi arranca el nuevo con el reloj del anterior (duracion 0 y
+        # sin poder adelantar)
+        try:
+            activos = json.loads(xbmc.executeJSONRPC(json.dumps({
+                'jsonrpc': '2.0', 'id': 1, 'method': 'Player.GetActivePlayers'})))
+            for player in activos.get('result') or []:
+                xbmc.executeJSONRPC(json.dumps({
+                    'jsonrpc': '2.0', 'id': 1, 'method': 'Player.Stop',
+                    'params': {'playerid': player['playerid']}}))
+                xbmc.sleep(800)
+        except Exception:
+            pass
+
         xbmc.executeJSONRPC(json.dumps({
             'jsonrpc': '2.0', 'id': 1,
             'method':  'Player.Open',
