@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
 <addon id="plugin.video.sendtokodi"
-       name="SendToKodi v1.1.1"
-       version="1.1.1"
+       name="SendToKodi v1.1.2"
+       version="1.1.2"
        provider-name="custom">
   <requires>
     <import addon="xbmc.python" version="3.0.1"/>
@@ -11,7 +11,7 @@
   </extension>
   <extension point="xbmc.service" library="service.py" start="startup"/>
   <extension point="xbmc.addon.metadata">
-    <summary lang="en_GB">SendToKodi v1.1.1 - Play any URL via yt-dlp</summary>
+    <summary lang="en_GB">SendToKodi v1.1.2 - Play any URL via yt-dlp</summary>
     <description lang="en_GB">Play URLs from HTTP Shortcuts, Yatse or any HTTP client. Supports YouTube, X, Reddit, Twitch, TikTok, adult sites and more. Cookie support for login-required sites. Generic scraper for direct video links.</description>
     <platform>all</platform>
     <license>GPL-2.0-only</license>

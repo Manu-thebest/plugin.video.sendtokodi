@@ -148,7 +148,7 @@ def _generic_scraper(url, user_agent):
     try:
         req = Request(url, headers=headers)
         with urlopen(req, timeout=20) as r:
-            raw = r.read(512 * 1024)  # Leer max 512KB
+            raw = r.read(4 * 1024 * 1024)  # Leer max 4MB (las listas de calidades suelen ir al final)
             # Detectar encoding
             content_type = r.headers.get('Content-Type', '')
             encoding = 'utf-8'
@@ -161,6 +161,9 @@ def _generic_scraper(url, user_agent):
     except URLError as e:
         raise RuntimeError('Error descargando pagina: ' + str(e))
 
+    # Los reproductores JS suelen traer las barras escapadas (https:\/\/...)
+    page = page.replace('\\/', '/')
+
     # Patrones de busqueda ordenados por prioridad
     patterns = [
         # <video src="..."> o <source src="...">
@@ -170,8 +173,8 @@ def _generic_scraper(url, user_agent):
         r'<meta[^>]+content=["\']([^"\']+)["\'][^>]+property=["\']og:video["\']',
         # JWPlayer / VideoJS file: "..."
         r'["\']?file["\']?\s*[:=]\s*["\']([^"\']+\.(?:mp4|m3u8|webm|flv)[^"\']*)["\']',
-        # Variables JS con URLs de video
-        r'["\']?(https?://[^"\']+\.(?:mp4|m3u8|webm|mkv|flv)[^"\'?\s]*)["\']?',
+        # Variables JS / JSON con URLs de video (query incluida: suele llevar la firma)
+        r'["\']?(https?://[^"\'<>\s]+\.(?:mp4|m3u8|webm|mkv|flv)[^"\'<>\s]*)["\']?',
         # data-src con video
         r'data-(?:src|video|file)=["\']([^"\']+\.(?:mp4|m3u8|webm)[^"\']*)["\']',
     ]
@@ -219,9 +222,27 @@ def _generic_scraper(url, user_agent):
                         xbmc.log('[SendToKodi] iframe resolve failed: ' + str(e), xbmc.LOGWARNING)
         return None, None, None
 
-    # Usar la primera URL encontrada
+    # Elegir la mejor: nos guiamos por la calidad que anuncie la URL (1080P, 720P...)
+    # y descartamos gifs/imagenes animadas que tambien acaban en .mp4
+    def _calidad(u):
+        limpio = u.split('?')[0].lower()
+        m = re.search(r'(\d{3,4})[pP][_./-]', limpio)
+        puntos = int(m.group(1)) if m else 0
+        if 'gif' in limpio or limpio.endswith(('.jpg', '.png')):
+            puntos -= 5000
+        return puntos
+
+    found_urls = sorted(found_urls, key=lambda u: -_calidad(u))
     stream = found_urls[0]
     xbmc.log('[SendToKodi] Generic scraper found: ' + stream[:100], xbmc.LOGINFO)
+
+    # Si es un m3u8 maestro, pasar a la playlist de media (Kodi saca mal la
+    # duracion con los maestros y se le va el reloj)
+    if '.m3u8' in stream.split('?')[0].lower():
+        try:
+            stream = _bajar_a_playlist_media(stream, user_agent, url)
+        except Exception as e:
+            xbmc.log('[SendToKodi] m3u8 maestro: ' + str(e)[:120], xbmc.LOGWARNING)
 
     # Intentar extraer título del <title> de la página
     title_match = re.search(r'<title[^>]*>([^<]+)</title>', page, re.IGNORECASE)
@@ -232,6 +253,13 @@ def _generic_scraper(url, user_agent):
         r'<meta[^>]+property=["\']og:image["\'][^>]+content=["\']([^"\']+)["\']',
         page, re.IGNORECASE)
     thumbnail = thumb_match.group(1) if thumb_match else ''
+
+    # Kodi admite cabeceras tras '|': muchos CDN exigen el Referer de la pagina
+    if '|' not in stream:
+        from urllib.parse import urlparse
+        partes = urlparse(url)
+        origen = partes.scheme + '://' + partes.netloc + '/'
+        stream = stream + '|Referer=' + origen + '&User-Agent=' + user_agent
 
     return stream, title, thumbnail
 
@@ -266,3 +294,40 @@ def _fix_strptime_kodi():
     except Exception as e:
         xbmc.log('[SendToKodi] no se pudo arreglar strptime: ' + str(e), xbmc.LOGWARNING)
 
+
+def _bajar_a_playlist_media(stream, user_agent, pagina):
+    """Un m3u8 maestro (#EXT-X-STREAM-INF) solo lista calidades. Devuelve la
+    playlist de media (la de mas BANDWIDTH) resuelta contra la del maestro."""
+    from urllib.request import urlopen, Request
+    from urllib.parse import urljoin, urlparse
+
+    partes = urlparse(pagina)
+    cabeceras = {
+        'User-Agent': user_agent,
+        'Referer':    partes.scheme + '://' + partes.netloc + '/',
+    }
+    with urlopen(Request(stream, headers=cabeceras), timeout=20) as r:
+        texto = r.read(512 * 1024).decode('utf-8', 'ignore')
+
+    if '#EXT-X-STREAM-INF' not in texto:
+        return stream
+
+    lineas = texto.splitlines()
+    mejor, mejor_peso = None, -1
+    for i, linea in enumerate(lineas):
+        if not linea.startswith('#EXT-X-STREAM-INF'):
+            continue
+        m = re.search(r'BANDWIDTH=(\d+)', linea)
+        peso = int(m.group(1)) if m else 0
+        for siguiente in lineas[i + 1:]:
+            siguiente = siguiente.strip()
+            if siguiente and not siguiente.startswith('#'):
+                if peso > mejor_peso:
+                    mejor, mejor_peso = siguiente, peso
+                break
+    if not mejor:
+        return stream
+
+    lista = urljoin(stream, mejor)
+    xbmc.log('[SendToKodi] playlist de media: ' + lista[:100], xbmc.LOGINFO)
+    return lista

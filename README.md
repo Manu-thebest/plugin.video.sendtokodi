@@ -1,4 +1,4 @@
-# plugin.video.sendtokodi (v1.1.1)
+# plugin.video.sendtokodi (v1.1.2)
 
 Add-on de Kodi que reproduce en el televisor cualquier enlace de vídeo que se le mande por HTTP.
 Resuelve la URL con **yt-dlp** embebido y la abre en el reproductor de Kodi.
@@ -73,3 +73,14 @@ un enlace. No lo expongas a Internet.
 ## Licencia
 
 GPL-2.0-only.
+
+## Cambios
+
+### 1.1.2
+- Scraper generico: lee hasta 4 MB de la pagina (antes 512 KB), entiende las URLs con
+  barras escapadas de los reproductores JS y se queda con la URL completa, con su firma.
+- Elige la mejor calidad que anuncie la URL (1080p/720p/480p) y descarta gifs.
+- Devuelve el enlace con `|Referer=<origen>&User-Agent=<ua>`, que muchos CDN exigen
+  (sin eso dan 404/412).
+- Si el m3u8 es un playlist maestro, baja a la playlist de media (la de mas BANDWIDTH):
+  con el maestro Kodi calcula mal la duracion y se le va el reloj.
